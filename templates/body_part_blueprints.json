@@ -1,0 +1,82 @@
+{
+  "version": "1.0",
+  "description": "6 套「你打造了一个 XX」纯代码 3D 人体工程科普蓝图（对应开源 Z-Anatomy 真实零件名 + 修 Bug 迭代链路）",
+  "blueprints": [
+    {
+      "id": "BP_01",
+      "title": "《你打造了一个膝盖》",
+      "cover_tagline": "承重最猛，也最娇贵",
+      "opening_hook": "把两根长骨头，头对头顶在一起，你就得到了一个膝盖。",
+      "z_anatomy_parts": ["Femur.r", "Tibia.r", "Fibula.r", "Patella.r", "Medial meniscus.r", "Lateral meniscus.r", "Anterior cruciate ligament.r", "Posterior cruciate ligament.r", "Rectus femoris muscle.r", "Suprapatellar bursa.r"],
+      "bug_fix_loop": [
+        "圆球压平盘易打滑 -> 塞进两片 C 形半月板缓冲 3–5 倍体重",
+        "急停前后滑出轨道 -> 中间交叉绑上 X 形前后交叉韧带",
+        "防左右侧翻 -> 两侧加内外侧副韧带钢索",
+        "肌腱硬拐死弯费力易断 -> 塞进三角形髌骨当动滑轮（效率 +30%）",
+        "装上股四头肌 + 滑囊水袋 + 包上皮肤"
+      ]
+    },
+    {
+      "id": "BP_02",
+      "title": "《你打造了一个肩膀》",
+      "cover_tagline": "最灵活，也最容易脱臼",
+      "opening_hook": "把一个球装进一个窝里，你就得到了一个肩膀。",
+      "z_anatomy_parts": ["Humerus.r", "Scapula.r", "Clavicle.r", "Sternum", "Glenoid labrum.r", "Supraspinatus muscle.r", "Infraspinatus muscle.r", "Deltoid muscle.r", "Subacromial bursa.r"],
+      "bug_fix_loop": [
+        "窝太深手抬到一半卡住 -> 削成浅碟子",
+        "碟子太浅球滑出来 -> 镶一圈软骨盂唇",
+        "碟子固定举不过头 -> 装到可滑动肩胛骨上（手臂抬 3° 肩胛转 1°）",
+        "纯靠肌肉吊着会晃 -> 顶一根锁骨连胸骨（全身唯一骨连接）",
+        "包四块肩袖 + 三角肌 + 滑囊减震"
+      ]
+    },
+    {
+      "id": "BP_03",
+      "title": "《你打造了一个手肘》",
+      "cover_tagline": "“麻筋”其实是一根神经",
+      "opening_hook": "把两根骨头扣成门合页，你就得到了一个手肘。",
+      "z_anatomy_parts": ["Humerus.r", "Ulna.r", "Radius.r", "Annular ligament of radius.r", "Biceps brachii muscle.r", "Triceps brachii muscle.r", "Ulnar nerve.r"],
+      "bug_fix_loop": [
+        "单轴合页只能弯伸不能翻手腕 -> 旁边并列装一根可自转的桡骨 + 环状韧带套环",
+        "伸直容易反折 -> 尺骨后端做鹰嘴物理限位卡扣",
+        "电线（神经）绕过弯折关节没处藏 -> 只能贴着骨沟裸露走线，一磕就触电（尺神经 / 麻筋）"
+      ]
+    },
+    {
+      "id": "BP_04",
+      "title": "《你打造了一只手》",
+      "cover_tagline": "手指里一块肌肉都没有",
+      "opening_hook": "把五根细木棍装在一块掌板上，你就得到了五根手指。",
+      "z_anatomy_parts": ["Carpal bones", "Metacarpal bones", "Phalanges of hand", "Flexor digitorum profundus muscle.r", "Flexor retinaculum.r", "Median nerve.r"],
+      "bug_fix_loop": [
+        "每根手指塞满肌肉会肿成萝卜抓不了细针 -> 把马达全部挪到前臂，只留细钢索（屈肌腱）远程拉动",
+        "一握拳钢索像弓弦一样绷离骨头 -> 套上环状腱鞘滑车紧贴指骨",
+        "手腕过线太挤 -> 勒一条腕横韧带打包成腕管（挤久了就是鼠标手）"
+      ]
+    },
+    {
+      "id": "BP_05",
+      "title": "《你打造了一个脚踝》",
+      "cover_tagline": "为什么十次崴脚九次往内翻？",
+      "opening_hook": "把一块梯形骨头卡进倒扣的门框里，你就得到了一个脚踝。",
+      "z_anatomy_parts": ["Tibia.r", "Fibula.r", "Talus.r", "Calcaneus.r", "Anterior talofibular ligament.r", "Calcaneofibular ligament.r", "Calcaneal tendon.r"],
+      "bug_fix_loop": [
+        "上下踩踏稳了，但走不平路面左右摇晃 -> 下面加距下关节允许微倾",
+        "内侧三角韧带厚如铁板，外侧只拉了三根细绳 -> 一踩空必然往外扭拉断距腓前韧带",
+        "起跳蹬地需要瞬间弹射 -> 后面挂一根人体最粗超级弹簧（跟腱）"
+      ]
+    },
+    {
+      "id": "BP_06",
+      "title": "《你打造了一根脊柱》",
+      "cover_tagline": "直立行走欠下的物理债",
+      "opening_hook": "把 24 块小石墩垂直叠在一起，你就得到了人体承重柱。",
+      "z_anatomy_parts": ["Cervical vertebrae", "Thoracic vertebrae", "Lumbar vertebrae", "Sacrum", "Intervertebral discs", "Spinal cord"],
+      "bug_fix_loop": [
+        "直立压成一条直线一跳就震裂大脑 -> 掰成三道 S 形弹簧曲线卸力",
+        "骨头硬碰硬一弯腰就磨碎 -> 每两块之间塞进果冻软垫（椎间盘）",
+        "久坐弯腰一侧狂挤果冻 -> 纤维环破口挤出髓核顶上神经（腰椎间盘突出）"
+      ]
+    }
+  ]
+}

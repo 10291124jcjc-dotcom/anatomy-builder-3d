@@ -1,0 +1,585 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>你打造了一个膝盖 · 3D Anatomy Stage</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 1080px; height: 1920px; overflow: hidden;
+    background: linear-gradient(180deg, #4b96e4 0%, #7cbdf2 52%, #bbe0fb 100%);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+    user-select: none;
+  }
+  #canvas-wrap { position: absolute; inset: 0; width: 1080px; height: 1920px; }
+  canvas { display: block; width: 1080px; height: 1920px; }
+  #vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 50% 46%, rgba(255,255,255,0.0) 48%, rgba(24,62,110,0.14) 100%);
+  }
+
+  /* Dynamic Top Telemetry HUD */
+  #top-hud {
+    position: absolute; top: 165px; left: 50%; transform: translateX(-50%);
+    width: 960px; text-align: center; pointer-events: none; opacity: 0;
+  }
+  #top-hud .hud-main {
+    display: block;
+    font-size: 46px; font-weight: 900; color: #ffffff;
+    letter-spacing: 2px; line-height: 1.3;
+    text-shadow: 0 4px 16px rgba(10,38,74,0.45);
+    -webkit-text-stroke: 2.2px #10253f;
+    paint-order: stroke fill;
+  }
+  #top-hud .hud-sub {
+    display: block; margin-top: 10px;
+    font-size: 34px; font-weight: 800; color: #ffe86b;
+    letter-spacing: 1px;
+    text-shadow: 0 3px 12px rgba(10,38,74,0.55);
+    -webkit-text-stroke: 1.8px #10253f;
+    paint-order: stroke fill;
+  }
+
+  #svg-overlay {
+    position: absolute; inset: 0; width: 1080px; height: 1920px; pointer-events: none;
+  }
+  #callouts { position: absolute; inset: 0; pointer-events: none; }
+  .pill {
+    position: absolute; transform: translate(-50%, -50%);
+    background: rgba(255, 255, 255, 0.96);
+    color: #142234;
+    font-size: 31px; font-weight: 800;
+    padding: 11px 26px; border-radius: 999px; white-space: nowrap;
+    box-shadow: 0 10px 26px rgba(16, 48, 86, 0.24), 0 0 0 3px rgba(255,255,255,0.72);
+    opacity: 0;
+  }
+  .pill.warn {
+    background: rgba(255, 76, 68, 0.96); color: #ffffff;
+    box-shadow: 0 10px 28px rgba(160, 20, 20, 0.34), 0 0 0 3px rgba(255,210,205,0.8);
+  }
+  .pill.accent {
+    background: rgba(255, 232, 92, 0.97); color: #162230;
+  }
+
+  #disclaimer {
+    position: absolute; left: 32px; bottom: 38px;
+    color: rgba(255,255,255,0.68); font-size: 22px; font-weight: 600; letter-spacing: 1px;
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./node_modules/three/build/three.module.min.js",
+    "three/addons/": "./node_modules/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="vignette"></div>
+<svg id="svg-overlay" viewBox="0 0 1080 1920"></svg>
+<div id="top-hud"><span class="hud-main"></span><span class="hud-sub"></span></div>
+<div id="callouts"></div>
+<div id="disclaimer">科普演示 · Z-Anatomy 开源解剖模型 (CC BY-SA 4.0)</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const W = 1080, H = 1920;
+const wrap = document.getElementById('canvas-wrap');
+const svg = document.getElementById('svg-overlay');
+const calloutLayer = document.getElementById('callouts');
+const topHud = document.getElementById('top-hud');
+const hudMain = topHud.querySelector('.hud-main');
+const hudSub = topHud.querySelector('.hud-sub');
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H, false);
+renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.56;
+
+const hemi = new THREE.HemisphereLight(0xeef6ff, 0x89b3d9, 0.95);
+scene.add(hemi);
+const keyLight = new THREE.DirectionalLight(0xfff9f0, 1.55);
+keyLight.position.set(2.4, 3.8, 4.2);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.bias = -0.0008;
+scene.add(keyLight);
+const fillLight = new THREE.DirectionalLight(0xcbe6ff, 0.72);
+fillLight.position.set(-3.2, 1.0, 2.5);
+scene.add(fillLight);
+const rimLight = new THREE.DirectionalLight(0xffffff, 0.85);
+rimLight.position.set(0.2, 2.5, -4.0);
+scene.add(rimLight);
+
+const camera = new THREE.PerspectiveCamera(34, W / H, 0.05, 50);
+
+let TIMING = null;
+const parts = {};
+const rootGroup = new THREE.Group();
+// Z-Anatomy glTF Y-up export ALREADY has anterior (Patella & Quadriceps) facing +Z!
+scene.add(rootGroup);
+
+const femurGroup = new THREE.Group();
+const lowerLegGroup = new THREE.Group();
+const meniscusGroup = new THREE.Group();
+const cruciateGroup = new THREE.Group();
+const collateralGroup = new THREE.Group();
+const patellaGroup = new THREE.Group();
+const quadGroup = new THREE.Group();
+const bursaGroup = new THREE.Group();
+const skinGroup = new THREE.Group();
+rootGroup.add(femurGroup, lowerLegGroup, meniscusGroup, cruciateGroup, collateralGroup, patellaGroup, quadGroup, bursaGroup, skinGroup);
+
+let tendonMesh = null;
+let tendonMat = null;
+let patAnchorLocal = new THREE.Vector3(0, 0.12, -0.32); // local inside rootGroup (-Z = anterior!)
+
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function easeOutCubic(x) { const c = clamp01(x); return 1 - Math.pow(1 - c, 3); }
+function easeInOutCubic(x) { const c = clamp01(x); return c < 0.5 ? 4*c*c*c : 1 - Math.pow(-2*c + 2, 3)/2; }
+function smoothstep(e0, e1, x) { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); }
+
+function applyMuscleGradient(mesh) {
+  const geo = mesh.geometry;
+  geo.computeBoundingBox();
+  const bb = geo.boundingBox;
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cTendon = new THREE.Color(0xf2ebe0);
+  const cMuscle = new THREE.Color(0xc22b32);
+  const cDeep = new THREE.Color(0x9a1e25);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const yn = clamp01((y - bb.min.y) / Math.max(1e-4, bb.max.y - bb.min.y));
+    if (yn < 0.24) tmp.copy(cTendon).lerp(cMuscle, smoothstep(0.06, 0.24, yn));
+    else if (yn > 0.85) tmp.copy(cMuscle).lerp(cTendon, smoothstep(0.85, 1.0, yn) * 0.7);
+    else tmp.copy(cMuscle).lerp(cDeep, Math.sin(yn * Math.PI) * 0.35);
+    colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+}
+
+function makeMaterial(tag) {
+  if (tag === 'femur' || tag === 'tibia' || tag === 'fibula' || tag === 'patella') {
+    return new THREE.MeshStandardMaterial({
+      color: 0xf1e8d6, roughness: 0.48, metalness: 0.02,
+      emissive: new THREE.Color(0x000000), emissiveIntensity: 0.0,
+      transparent: true, opacity: 1.0,
+    });
+  }
+  if (tag.startsWith('meniscus_')) {
+    return new THREE.MeshPhysicalMaterial({
+      color: 0x7fd2ff, roughness: 0.22, metalness: 0.0, transmission: 0.20, thickness: 0.25,
+      emissive: new THREE.Color(0x1b6ea8), emissiveIntensity: 0.25, transparent: true, opacity: 0.92,
+    });
+  }
+  if (tag === 'acl' || tag === 'pcl') {
+    return new THREE.MeshStandardMaterial({
+      color: 0xffd37a, roughness: 0.40, metalness: 0.04,
+      emissive: new THREE.Color(0xc76b00), emissiveIntensity: 0.26, transparent: true, opacity: 1.0,
+    });
+  }
+  if (tag.startsWith('mcl_') || tag === 'lcl' || tag === 'transverse_lig' || tag === 'patellar_ligament') {
+    return new THREE.MeshStandardMaterial({
+      color: 0xf4e9cf, roughness: 0.45, metalness: 0.03,
+      emissive: new THREE.Color(0x4a5f78), emissiveIntensity: 0.08, transparent: true, opacity: 1.0,
+    });
+  }
+  if (tag.startsWith('quad_')) {
+    return new THREE.MeshStandardMaterial({
+      vertexColors: true, roughness: 0.45, metalness: 0.02, transparent: true, opacity: 1.0,
+    });
+  }
+  if (tag.startsWith('bursa_')) {
+    return new THREE.MeshPhysicalMaterial({
+      color: 0xffe966, roughness: 0.18, metalness: 0.0,
+      emissive: new THREE.Color(0xe6a800), emissiveIntensity: 0.40, transparent: true, opacity: 0.88,
+    });
+  }
+  if (tag.startsWith('skin_')) {
+    return new THREE.MeshStandardMaterial({
+      color: 0xe8b999, roughness: 0.58, metalness: 0.0, side: THREE.DoubleSide,
+      transparent: true, opacity: 0.0, depthWrite: false,
+    });
+  }
+  return new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+}
+
+function updateTendonGeometry(pulleyLift) {
+  // Anterior (patella front) is in +Z!
+  // Anchor directly onto actual patella X/Y/Z center so tendon hugs bare anterior femur groove and lifts outward (+Z) when patella slides in!
+  const px = patAnchorLocal.x;
+  const py = patAnchorLocal.y;
+  const pzBare = patAnchorLocal.z - 0.12;       // Tight against bare anterior femur groove
+  const pzLifted = patAnchorLocal.z + 0.08;     // Lifted outward anteriorly (+Z) by patella pulley!
+  const pzMid = lerp(pzBare, pzLifted, pulleyLift);
+
+  const pts = [
+    new THREE.Vector3(px, py + 1.15, pzBare - 0.04),
+    new THREE.Vector3(px, py + 0.46, lerp(pzBare, pzMid, 0.65)),
+    new THREE.Vector3(px, py + 0.02, pzMid),
+    new THREE.Vector3(px, py - 0.36, lerp(pzBare - 0.04, pzMid - 0.04, 0.55)),
+    new THREE.Vector3(px, py - 0.72, pzBare - 0.08),
+  ];
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const newGeo = new THREE.TubeGeometry(curve, 36, 0.052, 14, false);
+  if (tendonMesh) {
+    tendonMesh.geometry.dispose();
+    tendonMesh.geometry = newGeo;
+  } else {
+    tendonMat = new THREE.MeshStandardMaterial({
+      color: 0xf7f1e8, roughness: 0.38,
+      emissive: new THREE.Color(0x000000), emissiveIntensity: 0.0,
+      transparent: true, opacity: 0.0,
+    });
+    tendonMesh = new THREE.Mesh(newGeo, tendonMat);
+    rootGroup.add(tendonMesh);
+  }
+}
+
+async function init() {
+  TIMING = await (await fetch('/build/beat_timing.json')).json();
+  const gltf = await new GLTFLoader().loadAsync('/build/anatomy_clean.glb');
+
+  const meshes = [];
+  gltf.scene.traverse((obj) => { if (obj.isMesh) meshes.push(obj); });
+
+  for (const m of meshes) {
+    const tag = m.name.toLowerCase();
+    if (tag.startsWith('quad_')) applyMuscleGradient(m);
+    m.material = makeMaterial(tag);
+    m.castShadow = !tag.startsWith('skin_');
+    m.receiveShadow = true;
+    parts[tag] = m;
+
+    if (tag === 'femur') femurGroup.add(m);
+    else if (tag === 'tibia' || tag === 'fibula') lowerLegGroup.add(m);
+    else if (tag.startsWith('meniscus_')) meniscusGroup.add(m);
+    else if (tag === 'acl' || tag === 'pcl') cruciateGroup.add(m);
+    else if (tag.startsWith('mcl_') || tag === 'lcl' || tag === 'transverse_lig' || tag === 'patellar_ligament') collateralGroup.add(m);
+    else if (tag === 'patella') patellaGroup.add(m);
+    else if (tag.startsWith('quad_')) quadGroup.add(m);
+    else if (tag.startsWith('bursa_')) bursaGroup.add(m);
+    else if (tag.startsWith('skin_')) skinGroup.add(m);
+    else rootGroup.add(m);
+  }
+
+  // Slightly expand skin envelope by 1.12 on X/Z so zero subdivided muscle or patella pokes through at finale!
+  skinGroup.scale.set(1.12, 1.0, 1.12);
+
+  // Measure actual local patella center for exact tendon placement
+  if (parts['patella']) {
+    parts['patella'].geometry.computeBoundingBox();
+    parts['patella'].geometry.boundingBox.getCenter(patAnchorLocal);
+  }
+  updateTendonGeometry(0.0);
+
+  window.__READY__ = true;
+  window.setTime(0.0);
+}
+
+function beatTime(id) {
+  const b = TIMING.beats.find(x => x.id === id);
+  return b ? b.start_sec : 999;
+}
+
+function setGroupAlpha(grp, alpha, forceDepthWrite = false) {
+  grp.visible = alpha > 0.01;
+  grp.traverse((o) => {
+    if (o.isMesh && o.material) {
+      const baseOp = o.name.startsWith('meniscus_') ? 0.92 : o.name.startsWith('bursa_') ? 0.88 : 1.0;
+      o.material.opacity = alpha * baseOp;
+      o.material.depthWrite = forceDepthWrite ? (alpha > 0.45) : (alpha > 0.72 && !o.name.startsWith('skin_'));
+    }
+  });
+}
+
+function getWorldCenter(tag) {
+  const m = parts[tag];
+  if (!m) return new THREE.Vector3(0, 0, 0);
+  const bb = new THREE.Box3().setFromObject(m);
+  const c = new THREE.Vector3();
+  bb.getCenter(c);
+  return c;
+}
+
+function projectToScreen(vec3) {
+  const v = vec3.clone().project(camera);
+  return { x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H };
+}
+
+function renderCallouts(items) {
+  svg.innerHTML = '';
+  calloutLayer.innerHTML = '';
+  for (const it of items) {
+    if (it.alpha <= 0.02) continue;
+    const sp = projectToScreen(it.worldPos);
+    const lx = it.labelX;
+    const ly = it.labelY;
+
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    line.setAttribute('x1', sp.x); line.setAttribute('y1', sp.y);
+    line.setAttribute('x2', lx); line.setAttribute('y2', ly);
+    line.setAttribute('stroke', it.kind === 'warn' ? 'rgba(255,95,85,0.95)' : 'rgba(255,255,255,0.95)');
+    line.setAttribute('stroke-width', '4');
+    line.setAttribute('opacity', it.alpha);
+    svg.appendChild(line);
+
+    const ring = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    ring.setAttribute('cx', sp.x); ring.setAttribute('cy', sp.y);
+    ring.setAttribute('r', '9');
+    ring.setAttribute('fill', it.kind === 'warn' ? '#ff4c44' : '#ffffff');
+    ring.setAttribute('stroke', '#10253f'); ring.setAttribute('stroke-width', '3');
+    ring.setAttribute('opacity', it.alpha);
+    svg.appendChild(ring);
+
+    const div = document.createElement('div');
+    div.className = 'pill' + (it.kind ? ' ' + it.kind : '');
+    div.textContent = it.text;
+    div.style.left = lx + 'px'; div.style.top = ly + 'px';
+    div.style.opacity = it.alpha;
+    calloutLayer.appendChild(div);
+  }
+}
+
+window.setTime = function(t) {
+  if (!TIMING) return;
+  const tB01 = beatTime('B01'), tB02 = beatTime('B02'), tB03 = beatTime('B03');
+  const tB05 = beatTime('B05'), tB06 = beatTime('B06'), tB08 = beatTime('B08');
+  const tB09 = beatTime('B09'), tB10 = beatTime('B10'), tB12 = beatTime('B12');
+  const tB13 = beatTime('B13'), tB14 = beatTime('B14');
+
+  // Reset transforms & emissive warning
+  femurGroup.position.set(0, 0, 0); femurGroup.rotation.set(0, 0, 0);
+  lowerLegGroup.position.set(0, 0, 0); lowerLegGroup.rotation.set(0, 0, 0);
+  meniscusGroup.position.set(0, 0, 0);
+  cruciateGroup.position.set(0, 0, 0);
+  collateralGroup.position.set(0, 0, 0);
+  patellaGroup.position.set(0, 0, 0);
+  quadGroup.position.set(0, 0, 0);
+  bursaGroup.position.set(0, 0, 0);
+  rootGroup.rotation.y = 0;
+  if (parts['femur']) { parts['femur'].material.emissive.setHex(0x000000); parts['femur'].material.emissiveIntensity = 0; }
+  if (parts['tibia']) { parts['tibia'].material.emissive.setHex(0x000000); parts['tibia'].material.emissiveIntensity = 0; }
+
+  // Smooth orbital camera (az=0 = true front anterior view of knee!)
+  const camKeys = [
+    { t: 0.0,        az: 0.24,  el: 0.08, dist: 3.15, ty: 0.05 },
+    { t: tB02,       az: -0.14, el: 0.06, dist: 2.55, ty: 0.02 },
+    { t: tB03,       az: 0.36,  el: 0.30, dist: 2.30, ty: 0.00 },
+    { t: tB05,       az: 1.32,  el: 0.05, dist: 2.50, ty: 0.02 },
+    { t: tB06,       az: 0.16,  el: 0.12, dist: 2.18, ty: 0.06 },
+    { t: tB08,       az: -0.30, el: 0.06, dist: 2.60, ty: 0.02 },
+    { t: tB09,       az: 1.44,  el: 0.04, dist: 2.65, ty: 0.06 }, // Clean lateral side profile!
+    { t: tB10 + 1.5, az: 1.18,  el: 0.06, dist: 2.55, ty: 0.08 },
+    { t: tB12,       az: 0.28,  el: 0.06, dist: 3.65, ty: 0.42 },
+    { t: tB13,       az: 0.18,  el: 0.05, dist: 4.05, ty: 0.26 },
+    { t: tB14 + 3.0, az: -0.22, el: 0.04, dist: 3.95, ty: 0.20 },
+  ];
+
+  let k0 = camKeys[0], k1 = camKeys[camKeys.length - 1];
+  for (let i = 0; i < camKeys.length - 1; i++) {
+    if (t >= camKeys[i].t && t <= camKeys[i + 1].t) { k0 = camKeys[i]; k1 = camKeys[i + 1]; break; }
+  }
+  const kt = easeInOutCubic((t - k0.t) / Math.max(0.01, k1.t - k0.t));
+  const az = lerp(k0.az, k1.az, kt) + Math.sin(t * 0.45) * 0.03;
+  const el = lerp(k0.el, k1.el, kt);
+  const dist = lerp(k0.dist, k1.dist, kt);
+  const ty = lerp(k0.ty, k1.ty, kt);
+  camera.position.set(Math.sin(az)*Math.cos(el)*dist, ty + Math.sin(el)*dist, Math.cos(az)*Math.cos(el)*dist);
+  camera.lookAt(0, ty, 0);
+
+  // 1. Bones snap together (B01)
+  const b01p = easeOutCubic((t - tB01) / 1.1);
+  femurGroup.position.y = lerp(0.55, 0.0, b01p);
+  lowerLegGroup.position.y = lerp(-0.55, 0.0, b01p);
+  setGroupAlpha(femurGroup, 1.0);
+  setGroupAlpha(lowerLegGroup, 1.0);
+
+  // Bug 1 (B02): Sideways slip + clean subtle crimson emissive highlight on bone (NO ugly giant pink circle!)
+  if (t >= tB02 && t < tB03) {
+    const bp = clamp01((t - tB02) / 0.6);
+    const slide = Math.sin((t - tB02) * 3.4) * 0.22 * bp;
+    femurGroup.position.x = slide;
+    femurGroup.rotation.z = -slide * 0.30;
+    const pulse = 0.22 + 0.18 * Math.abs(Math.sin((t - tB02) * 6.0));
+    parts['tibia'].material.emissive.setHex(0xd9362e);
+    parts['tibia'].material.emissiveIntensity = pulse;
+  }
+
+  // Patch 1 (B03+): C-shaped menisci drop in & cushion weight bounce
+  const menP = easeOutCubic((t - tB03) / 0.85);
+  setGroupAlpha(meniscusGroup, t >= tB03 ? menP : 0);
+  if (t >= tB03 && t < tB05) {
+    meniscusGroup.position.x = lerp(0.32, 0, menP);
+    femurGroup.position.y = Math.abs(Math.sin((t - tB03) * 3.2)) * 0.05 * smoothstep(0.9, 1.4, t - tB03);
+  }
+
+  // Bug 2 (B05): Anterior-posterior shear slip + crimson emissive pulse
+  if (t >= tB05 && t < tB06) {
+    const bp = clamp01((t - tB05) / 0.5);
+    femurGroup.position.z = Math.sin((t - tB05) * 3.8) * 0.24 * bp;
+    const pulse = 0.24 + 0.18 * Math.abs(Math.sin((t - tB05) * 6.5));
+    parts['femur'].material.emissive.setHex(0xd9362e);
+    parts['femur'].material.emissiveIntensity = pulse;
+  }
+
+  // Patch 2 (B06+): X-shaped ACL/PCL reveal with clean translucent femur X-ray
+  const crP = easeOutCubic((t - tB06) / 0.9);
+  setGroupAlpha(cruciateGroup, t >= tB06 ? crP : 0);
+  if (t >= tB06 && t < tB08) {
+    const xray = smoothstep(tB06, tB06 + 0.45, t) * (1.0 - smoothstep(tB08 - 0.45, tB08, t));
+    setGroupAlpha(femurGroup, lerp(1.0, 0.30, xray));
+  }
+
+  // Patch 2b (B08+): Collateral ligaments + gentle rotation showcasing both sides
+  const colP = easeOutCubic((t - tB08) / 0.9);
+  setGroupAlpha(collateralGroup, t >= tB08 ? colP : 0);
+  if (t >= tB08 && t < tB09) {
+    rootGroup.rotation.y = Math.sin((t - tB08) * 1.35) * 0.45;
+  }
+
+  // Bug 3 (B09) & Patch 3 (B10+): Anterior tendon + Patella sliding pulley (+30% leverage!)
+  const showTendon = t >= tB09 && t < tB12 + 0.3;
+  if (showTendon) {
+    const tIn = easeOutCubic((t - tB09) / 0.55);
+    const tOut = 1.0 - smoothstep(tB12 - 0.2, tB12 + 0.3, t);
+    const lift = t >= tB10 ? easeOutCubic((t - tB10) / 0.95) : 0.0;
+    updateTendonGeometry(lift);
+    tendonMat.opacity = tIn * tOut * 0.95;
+    if (t < tB10) {
+      const pulse = 0.5 + 0.5 * Math.sin((t - tB09) * 8.0);
+      tendonMat.color.setHex(0xffc9c4);
+      tendonMat.emissive.setHex(0xd62828);
+      tendonMat.emissiveIntensity = 0.35 + 0.35 * pulse;
+      lowerLegGroup.rotation.x = 0.34 + Math.sin((t - tB09) * 4.2) * 0.05; // Backward knee bend!
+    } else {
+      tendonMat.color.setHex(0xf7f1e8);
+      tendonMat.emissive.setHex(0x000000);
+      tendonMat.emissiveIntensity = 0.0;
+      const kick = Math.max(0, Math.sin((t - tB10 - 0.6) * 2.1)) * 0.38 * smoothstep(tB10 + 0.5, tB10 + 1.0, t);
+      lowerLegGroup.rotation.x = 0.38 - kick;
+    }
+  } else if (tendonMat) {
+    tendonMat.opacity = 0.0;
+  }
+
+  const patP = easeOutCubic((t - tB10) / 0.85);
+  setGroupAlpha(patellaGroup, t >= tB10 ? patP : 0);
+  if (t >= tB10 && t < tB12) {
+    patellaGroup.position.z = lerp(0.55, 0.0, patP); // Slides cleanly in from anterior front (+Z)
+    patellaGroup.position.y = -lowerLegGroup.rotation.x * 0.10;
+  }
+
+  // Patch 4 (B12+): Quadriceps + glowing yellow Bursae
+  const qP = easeOutCubic((t - tB12) / 1.1);
+  const burP = easeOutCubic((t - (tB12 + 2.2)) / 0.85);
+  setGroupAlpha(quadGroup, t >= tB12 ? qP : 0);
+  if (t >= tB12 && t < tB13) quadGroup.position.y = lerp(0.32, 0.0, qP);
+  setGroupAlpha(bursaGroup, t >= tB12 + 2.2 ? burP : 0);
+
+  // Patch 5 (B13–B14): Smooth opaque skin envelope reveal (zero bleed-through!)
+  if (t >= tB13) {
+    const skP = easeInOutCubic((t - tB13) / 2.2);
+    setGroupAlpha(skinGroup, skP, true);
+    // Gently fade inner muscles once skin is solid so zero overlap artifacts ever appear
+    if (skP > 0.65) {
+      const innerFade = 1.0 - smoothstep(0.65, 0.95, skP);
+      setGroupAlpha(quadGroup, innerFade);
+      setGroupAlpha(bursaGroup, innerFade);
+      setGroupAlpha(patellaGroup, innerFade);
+    }
+  } else {
+    setGroupAlpha(skinGroup, 0.0);
+  }
+
+  // IMPORTANT: Update BOTH scene AND camera world matrices BEFORE projecting 3D callout anchors!
+  scene.updateMatrixWorld(true);
+  camera.updateMatrixWorld(true);
+
+  let hudM = '', hudS = '', hudA = 0;
+  const activeCallouts = [];
+
+  if (t >= tB02 && t < tB03) {
+    hudM = 'BUG #1 · 圆球压平盘';
+    hudS = '一承重就打滑移位';
+    hudA = smoothstep(tB02, tB02 + 0.3, t);
+    const tc = getWorldCenter('tibia').add(new THREE.Vector3(0, 1.25, 0));
+    activeCallouts.push({ worldPos: new THREE.Vector3(femurGroup.position.x, 0.06, 0.1), labelX: 790, labelY: 740, text: '横向打滑!', kind: 'warn', alpha: hudA });
+  } else if (t >= tB03 && t < tB05) {
+    hudM = '补丁 #1 · 缓冲垫片';
+    hudS = '承重缓冲 3–5 倍体重';
+    hudA = smoothstep(tB03, tB03 + 0.35, t);
+    activeCallouts.push({ worldPos: getWorldCenter('meniscus_medial'), labelX: 810, labelY: 820, text: '半月板', kind: '', alpha: smoothstep(tB03 + 0.5, tB03 + 1.0, t) });
+  } else if (t >= tB05 && t < tB06) {
+    hudM = 'BUG #2 · 急停前后错位';
+    hudS = '股骨滑出胫骨轨道';
+    hudA = smoothstep(tB05, tB05 + 0.3, t);
+    activeCallouts.push({ worldPos: new THREE.Vector3(0, 0.08, -femurGroup.position.z), labelX: 270, labelY: 740, text: '前后剪切滑脱!', kind: 'warn', alpha: hudA });
+  } else if (t >= tB06 && t < tB08) {
+    hudM = '补丁 #2 · X 形安全带';
+    hudS = '死锁前后位移';
+    hudA = smoothstep(tB06, tB06 + 0.35, t);
+    const ca = smoothstep(tB06 + 0.5, tB06 + 1.0, t);
+    activeCallouts.push({ worldPos: getWorldCenter('acl'), labelX: 245, labelY: 700, text: '前交叉韧带', kind: 'accent', alpha: ca });
+    activeCallouts.push({ worldPos: getWorldCenter('pcl'), labelX: 830, labelY: 840, text: '后交叉韧带', kind: 'accent', alpha: ca });
+  } else if (t >= tB08 && t < tB09) {
+    hudM = '补丁 #3 · 防侧翻钢索';
+    hudS = '锁死左右外翻 / 内翻';
+    hudA = smoothstep(tB08, tB08 + 0.35, t);
+    const ca = smoothstep(tB08 + 0.4, tB08 + 0.9, t);
+    activeCallouts.push({ worldPos: getWorldCenter('mcl_sup'), labelX: 830, labelY: 780, text: '内侧副韧带', kind: '', alpha: ca });
+    activeCallouts.push({ worldPos: getWorldCenter('lcl'), labelX: 235, labelY: 840, text: '外侧副韧带', kind: '', alpha: ca });
+  } else if (t >= tB09 && t < tB10) {
+    hudM = 'BUG #3 · 肌腱硬拐死弯';
+    hudS = '发力角度太小 · 极易磨损';
+    hudA = smoothstep(tB09, tB09 + 0.3, t);
+    activeCallouts.push({ worldPos: new THREE.Vector3(patAnchorLocal.x, patAnchorLocal.y, patAnchorLocal.z - 0.06), labelX: 280, labelY: 740, text: '高摩擦死弯!', kind: 'warn', alpha: hudA });
+  } else if (t >= tB10 && t < tB12) {
+    hudM = '补丁 #4 · 滑动动滑轮';
+    hudS = '伸腿杠杆效率 +30%';
+    hudA = smoothstep(tB10, tB10 + 0.35, t);
+    activeCallouts.push({ worldPos: getWorldCenter('patella'), labelX: 270, labelY: 760, text: '髌骨（膝盖骨）', kind: 'accent', alpha: smoothstep(tB10 + 0.4, tB10 + 0.9, t) });
+  } else if (t >= tB12 && t < tB13) {
+    hudM = '补丁 #5 · 动力引擎 + 滑囊';
+    hudS = '股四头肌发力 · 减震零干磨';
+    hudA = smoothstep(tB12, tB12 + 0.35, t);
+    activeCallouts.push({ worldPos: getWorldCenter('quad_rectus'), labelX: 235, labelY: 560, text: '股四头肌', kind: '', alpha: smoothstep(tB12 + 0.4, tB12 + 0.9, t) });
+    if (t >= tB12 + 2.2) {
+      activeCallouts.push({ worldPos: getWorldCenter('bursa_pre'), labelX: 815, labelY: 960, text: '滑囊（减震液）', kind: 'accent', alpha: smoothstep(tB12 + 2.4, tB12 + 2.9, t) });
+    }
+  } else if (t >= tB13) {
+    hudM = '你打造了一个膝盖';
+    hudS = '人体承重最猛的精密轴承';
+    hudA = smoothstep(tB13 + 0.4, tB13 + 1.0, t);
+  }
+
+  topHud.style.opacity = hudA;
+  hudMain.textContent = hudM;
+  hudSub.textContent = hudS;
+  renderCallouts(activeCallouts);
+
+  renderer.render(scene, camera);
+};
+
+init();
+</script>
+</body>
+</html>
+

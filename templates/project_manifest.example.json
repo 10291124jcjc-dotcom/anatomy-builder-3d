@@ -1,0 +1,69 @@
+{
+  "meta": {
+    "title": "你打造了一个膝盖",
+    "disclaimer": "科普演示 · Z-Anatomy 开源解剖模型 (CC BY-SA 4.0)"
+  },
+  "audio": {
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+18%",
+    "pitch": "+2Hz",
+    "target_lufs": -14.0
+  },
+  "preview_beats": ["B01", "B02", "B03", "B05", "B06", "B08", "B09", "B10", "B12", "B14"],
+  "anatomy_extract": {
+    "anchor_parts": ["meniscus_medial", "meniscus_lateral"],
+    "scale_reference_part": "femur",
+    "scale_target_height": 3.6,
+    "systems": {
+      "01_skeletal.glb": {
+        "Femur.r": "femur",
+        "Tibia.r": "tibia",
+        "Fibula.r": "fibula",
+        "Patella.r": "patella"
+      },
+      "03_joints.glb": {
+        "Medial meniscus.r": "meniscus_medial",
+        "Lateral meniscus.r": "meniscus_lateral",
+        "Anterior cruciate ligament.r": "acl",
+        "Posterior cruciate ligament.r": "pcl",
+        "Superficial part of tibial collateral ligament.r": "mcl_sup",
+        "Deep part of tibial collateral ligament.r": "mcl_deep",
+        "Fibular collateral ligament.r": "lcl",
+        "Transverse ligament of knee.r": "transverse_lig"
+      },
+      "04_muscles.glb": {
+        "Rectus femoris muscle.r": "quad_rectus",
+        "Vastus lateralis muscle.r": "quad_lat",
+        "Vastus medialis muscle.r": "quad_med",
+        "Vastus intermedius muscle.r": "quad_int",
+        "Suprapatellar bursa.r": "bursa_supra",
+        "Subcutaneous prepatellar bursa.r": "bursa_pre",
+        "Deep infrapatellar bursa.r": "bursa_infra"
+      },
+      "09_regions.glb": {
+        "Anterior region of knee.r": "skin_knee_ant",
+        "Posterior region of knee.r": "skin_knee_post",
+        "Anterior region of thigh.r": "skin_thigh_ant",
+        "Posterior region of thigh.r": "skin_thigh_post",
+        "Anterior region of leg.r": "skin_leg_ant",
+        "Posterior region of leg.r": "skin_leg_post"
+      }
+    }
+  },
+  "beats": [
+    {"id": "B01", "phase": "proto", "sfx": "snap", "text": "把两根长骨头，头对头顶在一起，你就得到了一个膝盖。", "subs": ["把两根长骨头 头对头顶在一起", "你就得到了一个膝盖"]},
+    {"id": "B02", "phase": "bug_slide", "sfx": "warn", "text": "可上面是两个圆滚滚的球，下面却是一块平盘，一站起来骨头就会打滑移位。", "subs": ["上面是圆球 下面是平盘", "一站起来骨头就会打滑移位"]},
+    {"id": "B03", "phase": "meniscus", "sfx": "pop", "text": "所以你在骨缝里塞进两片C形软骨垫片，既能兜住圆球，又能缓冲几倍体重的冲击。", "subs": ["你在骨缝塞进两片C形软骨", "兜住圆球 缓冲几倍体重冲击"]},
+    {"id": "B04", "phase": "meniscus_id", "sfx": "ding", "text": "这就是半月板。", "subs": ["这 就是半月板"]},
+    {"id": "B05", "phase": "bug_shear", "sfx": "warn", "text": "但光靠垫片，一跑步急停，大腿骨还是会直接前后滑出轨道。", "subs": ["可一跑步急停", "大腿骨还是会前后滑出轨道"]},
+    {"id": "B06", "phase": "cruciate", "sfx": "snap", "text": "于是你在关节正中间，交叉系上两根结实的X形安全带，死死锁住前后位移。", "subs": ["你在正中间系上X形安全带", "死死锁住前后位移"]},
+    {"id": "B07", "phase": "cruciate_id", "sfx": "ding", "text": "这就是前后交叉韧带。", "subs": ["这 就是前后交叉韧带"]},
+    {"id": "B08", "phase": "collateral", "sfx": "snap", "text": "为了防止腿往左右掰弯，你再在两侧各绑一根防侧翻钢索，也就是内外侧副韧带。", "subs": ["两侧再各绑一根防侧翻钢索", "这就是内外侧副韧带"]},
+    {"id": "B09", "phase": "bug_pulley", "sfx": "warn", "text": "结构稳了，但你想抬腿发力，从大腿拉一根肌腱硬拐死弯，既费力又容易磨断。", "subs": ["可拉一条肌腱硬拐死弯", "既费力 又容易磨断"]},
+    {"id": "B10", "phase": "patella", "sfx": "pop", "text": "所以你在肌腱底下塞进一块会滑动的三角形小盾牌当动滑轮，把发力效率直接提高百分之三十。", "subs": ["你在底下塞进三角形滑轮盾牌", "把发力效率直接提高 30%"]},
+    {"id": "B11", "phase": "patella_id", "sfx": "ding", "text": "这就是髌骨，也就是你的膝盖骨。", "subs": ["这 就是髌骨（膝盖骨）"]},
+    {"id": "B12", "phase": "quads", "sfx": "whoosh", "text": "接着你盖上大腿前面最粗壮的四头肌提供爆发力，再在摩擦处垫进充满滑液的减震水袋。", "subs": ["盖上股四头肌提供爆发力", "摩擦处再垫进滑囊减震水袋"]},
+    {"id": "B13", "phase": "skin", "sfx": "whoosh", "text": "最后包上皮肤，一个承受全身重量、每天弯曲上万次的精密轴承就完成了。", "subs": ["最后包上皮肤", "每天弯曲上万次的精密轴承"]},
+    {"id": "B14", "phase": "outro", "sfx": "chime", "text": "你打造了一个膝盖。", "subs": ["你打造了一个膝盖"]}
+  ]
+}
